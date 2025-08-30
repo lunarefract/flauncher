@@ -1,6 +1,9 @@
 #!/bin/bash
 
-PREFIX_DIR="$HOME/wineprefixes/flstudio"
+WINE_DIR="$HOME/.local/share/wine-ge-custom"
+WINE_BIN="$WINE_DIR/bin/wine"
+WINESERVER_BIN="$WINE_DIR/bin/wineserver"
+PREFIX_DIR="$HOME/.local/share/wineprefixes/flstudio"
 ARCH="win64"
 FL_PATH="C:/Program Files/Image-Line/FL Studio/"
 SOUND_BACKEND="alsa" # can be alsa, pipewire-pulse, etc.
@@ -8,11 +11,40 @@ SOUND_BACKEND="alsa" # can be alsa, pipewire-pulse, etc.
 export WINEARCH=$ARCH
 export WINEPREFIX="$PREFIX_DIR"
 
+install_custom_wine() {
+    WINE_URL="https://github.com/GloriousEggroll/wine-ge-custom/releases/download/GE-Proton8-26/wine-lutris-GE-Proton8-26-x86_64.tar.xz"
+    WINE_TARBALL="$(basename "$WINE_URL")"
+
+    mkdir -p "$HOME/.local/share"
+    cd "$HOME/.local/share"
+
+    if [ ! -d "$WINE_DIR" ]; then
+        echo "⬇️ Downloading Wine-GE-Custom..."
+        wget -q --show-progress "$WINE_URL"
+
+        echo "📦 Extracting $WINE_TARBALL ..."
+        tar -xf "$WINE_TARBALL"
+        rm "$WINE_TARBALL"
+
+        # The tarball extracts to lutris-GE-Proton* (not wine-lutris-*)
+        EXTRACTED_DIR=$(find . -maxdepth 1 -type d -name "lutris-GE-Proton*" | head -n 1)
+        if [ -z "$EXTRACTED_DIR" ]; then
+            echo "❌ Could not find extracted Wine-GE directory!"
+            exit 1
+        fi
+
+        mv "$EXTRACTED_DIR" "$WINE_DIR"
+        echo "✅ Installed Wine-GE-Custom to $WINE_DIR"
+    else
+        echo "✅ Wine-GE-Custom already installed at $WINE_DIR"
+    fi
+}
+
 create_prefix() {
     mkdir -p "$PREFIX_DIR"
     echo "Creating a new Wine prefix for FL Studio at: $WINEPREFIX"
     echo "Architecture: $WINEARCH"
-    winecfg
+    "$WINE_BIN" winecfg
 
     if [ "$SOUND_BACKEND" == "alsa" ]; then
         echo ""
@@ -36,8 +68,14 @@ run_exe() {
         exit 1
     fi
     echo "Running '$1' in prefix: $WINEPREFIX"
-    wine "$@"
+    "$WINE_BIN" "$@"
 }
+
+# Ensure that wine-ge is installed
+if [ ! -d "$WINE_DIR" ]; then
+    echo "⚠️ wine-ge-custom not found, installing..."
+    install_custom_wine
+fi
 
 # Ensure prefix exists
 if [ ! -d "$PREFIX_DIR" ]; then
@@ -63,7 +101,7 @@ elif [ "$1" == "--recreateprefix" ]; then
 
 elif [ $# -eq 0 ]; then
     echo "Launching FL Studio..."
-    wine "${FL_PATH}FL.exe"
+    "$WINE_BIN" "${FL_PATH}FL64.exe"
 
 else
     echo "Usage:"
